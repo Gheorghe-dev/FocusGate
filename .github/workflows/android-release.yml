@@ -1,0 +1,195 @@
+name: Android Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: "Build mode: signed production release or debug-signed test APK"
+        required: true
+        default: "release"
+        type: choice
+        options:
+          - release
+          - test-unsigned
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build & Publish Android Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate Gradle wrapper
+        uses: gradle/actions/wrapper-validation@v3
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Ensure gradlew is executable
+        run: chmod +x gradlew
+
+      - name: Read app versionName
+        id: version
+        shell: bash
+        run: |
+          ver=$(sed -nE 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' app/build.gradle.kts | head -n1)
+          if [ -z "$ver" ]; then
+            echo "ERROR: Could not read versionName from app/build.gradle.kts"
+            exit 1
+          fi
+          echo "name=$ver" >> "$GITHUB_OUTPUT"
+          echo "Detected versionName: $ver"
+
+      - name: Validate release signing secrets
+        if: github.event_name == 'push' || inputs.build_type == 'release'
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.FOCUSGATE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.FOCUSGATE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.FOCUSGATE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.FOCUSGATE_KEY_PASSWORD }}
+        run: |
+          missing=0
+          for var in KEYSTORE_B64 STORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!var}" ]; then
+              echo "ERROR: Missing required GitHub Actions Secret for $var"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            echo "Configure FOCUSGATE_KEYSTORE_BASE64, FOCUSGATE_STORE_PASSWORD, FOCUSGATE_KEY_ALIAS, and FOCUSGATE_KEY_PASSWORD in Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+
+      - name: Decode production keystore
+        if: github.event_name == 'push' || inputs.build_type == 'release'
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.FOCUSGATE_KEYSTORE_BASE64 }}
+        run: |
+          printf '%s' "$KEYSTORE_B64" | tr -d '\r\n ' | base64 --decode > focusgate-release.jks
+
+      - name: Build signed release APK, AAB, run unit tests & lint
+        if: github.event_name == 'push' || inputs.build_type == 'release'
+        env:
+          FOCUSGATE_STORE_FILE: focusgate-release.jks
+          FOCUSGATE_STORE_PASSWORD: ${{ secrets.FOCUSGATE_STORE_PASSWORD }}
+          FOCUSGATE_KEY_ALIAS: ${{ secrets.FOCUSGATE_KEY_ALIAS }}
+          FOCUSGATE_KEY_PASSWORD: ${{ secrets.FOCUSGATE_KEY_PASSWORD }}
+        run: ./gradlew :app:testDebugUnitTest :app:assembleRelease :app:bundleRelease :app:lintRelease --console=plain
+
+      - name: Build debug-signed test release APK (manual only)
+        if: github.event_name == 'workflow_dispatch' && inputs.build_type == 'test-unsigned'
+        run: ./gradlew :app:testDebugUnitTest :app:assembleRelease -PallowDebugSigning=true --console=plain
+
+      - name: Verify zero lint errors (release builds)
+        if: github.event_name == 'push' || inputs.build_type == 'release'
+        shell: bash
+        run: |
+          report="app/build/reports/lint-results-release.xml"
+          test -f "$report"
+          errors=$(grep -c 'severity="Error"' "$report" || true)
+          if [ "$errors" -ne 0 ]; then
+            echo "ERROR: $errors lint error(s) found."
+            grep -B1 -A2 'severity="Error"' "$report" || true
+            exit 1
+          fi
+
+      - name: Verify release APK signature and permissions
+        if: github.event_name == 'push' || inputs.build_type == 'release'
+        shell: bash
+        run: |
+          apk="app/build/outputs/apk/release/app-release.apk"
+          build_tools="$ANDROID_HOME/build-tools/36.0.0"
+          if [ ! -d "$build_tools" ]; then
+            build_tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n1)
+          fi
+          "$build_tools/apksigner" verify --print-certs "$apk"
+          if [ -x "$build_tools/aapt2" ]; then
+            badging=$("$build_tools/aapt2" dump badging "$apk")
+          else
+            badging=$("$build_tools/aapt" dump badging "$apk")
+          fi
+          if printf '%s\n' "$badging" | grep -q "android.permission.INTERNET"; then
+            echo "ERROR: android.permission.INTERNET detected in release APK!"
+            exit 1
+          fi
+          echo "OK: release APK signed and contains no INTERNET permission."
+
+      - name: Prepare distribution artifacts and SHA-256 checksums
+        if: github.event_name == 'push' || inputs.build_type == 'release'
+        shell: bash
+        run: |
+          ver="${{ steps.version.outputs.name }}"
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk "dist/FocusGate-${ver}-release.apk"
+          cp app/build/outputs/bundle/release/app-release.aab "dist/FocusGate-${ver}-release.aab"
+          cp app/build/outputs/mapping/release/mapping.txt "dist/FocusGate-${ver}-mapping.txt"
+          (cd dist && sha256sum "FocusGate-${ver}-release.apk" "FocusGate-${ver}-release.aab" "FocusGate-${ver}-mapping.txt" > SHA256SUMS.txt)
+          cat dist/SHA256SUMS.txt
+
+      - name: Extract release notes from CHANGELOG.md
+        if: github.event_name == 'push'
+        shell: bash
+        run: |
+          ver="${{ steps.version.outputs.name }}"
+          awk -v ver="## [$ver]" '
+            index($0, ver) == 1 { flag=1; next }
+            flag && /^## \[/ { exit }
+            flag { print }
+          ' CHANGELOG.md > release-notes.md
+          if [ ! -s release-notes.md ]; then
+            echo "FocusGate v${ver} release." > release-notes.md
+          fi
+          {
+            echo ""
+            echo "### Checksums (SHA-256)"
+            echo '```'
+            cat dist/SHA256SUMS.txt
+            echo '```'
+          } >> release-notes.md
+
+      - name: Upload workflow artifacts (signed release)
+        if: github.event_name == 'push' || inputs.build_type == 'release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: focusgate-release-${{ steps.version.outputs.name }}
+          path: dist/
+
+      - name: Upload workflow artifact (test APK)
+        if: github.event_name == 'workflow_dispatch' && inputs.build_type == 'test-unsigned'
+        uses: actions/upload-artifact@v4
+        with:
+          name: focusgate-test-apk-${{ steps.version.outputs.name }}
+          path: app/build/outputs/apk/release/app-release.apk
+
+      - name: Publish GitHub Release
+        if: github.event_name == 'push'
+        uses: softprops/action-gh-release@v2
+        with:
+          body_path: release-notes.md
+          files: |
+            dist/FocusGate-${{ steps.version.outputs.name }}-release.apk
+            dist/FocusGate-${{ steps.version.outputs.name }}-release.aab
+            dist/FocusGate-${{ steps.version.outputs.name }}-mapping.txt
+            dist/SHA256SUMS.txt
+
+      - name: Remove decoded keystore
+        if: always()
+        shell: bash
+        run: rm -f focusgate-release.jks

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="108" height="108" role="img" aria-label="FocusGate Logo">
+  <rect x="0" y="0" width="108" height="108" rx="24" fill="#0E1513" />
+  <!-- Shield body -->
+  <path fill="#89D6C3" d="M54,26 L76,34 L76,54 C76,67 66,77 54,82 C42,77 32,67 32,54 L32,34 Z" />
+  <!-- Gate bar -->
+  <path fill="#0E1513" d="M40,48 L68,48 L68,53 L40,53 Z" />
+  <path fill="#0E1513" d="M45,48 L49,48 L49,62 L45,62 Z" />
+  <path fill="#0E1513" d="M59,48 L63,48 L63,62 L59,62 Z" />
+  <path fill="#0E1513" d="M40,62 L68,62 L68,67 L40,67 Z" />
+</svg>

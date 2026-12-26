@@ -1,0 +1,75 @@
+name: Bug Report
+description: Report a crash, incorrect blocking behavior, or UI issue in FocusGate.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! Please check [docs/TROUBLESHOOTING.md](../../docs/TROUBLESHOOTING.md) and [docs/VERIFICATION.md](../../docs/VERIFICATION.md) first.
+        **Privacy reminder:** Never paste personal messages, PINs, or private browsing URLs.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the bug clearly and concisely.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open FocusGate and enable ...
+        2. Switch to ...
+        3. Observe ...
+    validations:
+      required: true
+
+  - type: input
+    id: focusgate-version
+    attributes:
+      label: FocusGate version
+      placeholder: "e.g. 1.0.0 (release)"
+    validations:
+      required: true
+
+  - type: input
+    id: device
+    attributes:
+      label: Device & Android version
+      placeholder: "e.g. Pixel 8, Android 16 (API 36)"
+    validations:
+      required: true
+
+  - type: input
+    id: target-app
+    attributes:
+      label: Affected third-party app / browser & version (if applicable)
+      placeholder: "e.g. Chrome 131, Instagram 360.x, or N/A"
+
+  - type: checkboxes
+    id: permissions
+    attributes:
+      label: Permissions enabled in Settings > Troubleshooting
+      options:
+        - label: Accessibility service enabled and connected
+        - label: Display over other apps (Overlay) granted
+        - label: Usage access granted
+        - label: Battery optimisation excluded
+
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Technical diagnostics report (optional)
+      description: Paste output from Settings > Troubleshooting > Share diagnostics (no personal data is included).
+      render: text

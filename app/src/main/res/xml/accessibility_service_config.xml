@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The configuration of the FocusGate accessibility service.
+
+    Only the event types that FocusGate actually needs are requested, so the service
+    stays as cheap as possible. The "canRetrieveWindowContent" flag is required to be
+    able to inspect the interface of the application in the foreground - without it
+    FocusGate cannot tell a Reels player from a regular video.
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeViewScrolled"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagDefault|flagIncludeNotImportantViews|flagReportViewIds|flagRetrieveInteractiveWindows"
+    android:canPerformGestures="false"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/accessibility_service_description"
+    android:notificationTimeout="100"
+    android:settingsActivity="com.focusgate.MainActivity" />

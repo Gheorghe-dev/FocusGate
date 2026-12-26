@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_name">FocusGate</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_antireels">AntiReels</string>
+    <string name="nav_antiscroll">AntiScroll</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Notification channels -->
+    <string name="channel_reminders_name">Mindful reminders</string>
+    <string name="channel_reminders_desc">Break reminders and scrolling warnings</string>
+    <string name="channel_service_name">FocusGate protection</string>
+    <string name="channel_service_desc">Status of the FocusGate protection service</string>
+
+    <!-- Accessibility service -->
+    <string name="accessibility_service_label">FocusGate protection</string>
+    <string name="accessibility_service_description">FocusGate uses this service to recognise short-form video players, feeds and comment sections inside the apps you protect, so it can block them while leaving messages, search and everything else available. Everything happens on your device - nothing is sent anywhere.</string>
+</resources>

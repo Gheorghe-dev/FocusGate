@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    FocusGate never talks to the network. This configuration makes that explicit for the
+    instrumented tests as well: cleartext traffic is not allowed anywhere.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+</network-security-config>

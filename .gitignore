@@ -1,0 +1,32 @@
+# Build output
+build/
+*/build/
+.gradle/
+.kotlin/
+.cxx/
+local.properties
+captures/
+
+# Signing material and secrets - never commit these.
+# The keystore is the app's identity: anybody who has it can sign an update that
+# installs over the user's app.
+*.jks
+*.keystore
+*.p12
+*.pem
+keystore.properties
+.env
+.env.local
+
+# Generated artifacts and logs
+dist/
+*.apk
+*.aab
+*.ap_
+*.log
+
+# IDE / OS
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
